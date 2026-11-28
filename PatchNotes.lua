@@ -3,6 +3,10 @@
 local _, HL = ...
 
 HL.PATCH_NOTES = {
+    { version = "1.17.0", notes = {
+        "Profession cooldowns: pop-up when Mooncloth, a transmute, the Salt Shaker or another craft cooldown is ready (Quality of Life, off by default)",
+        "/hl cd lists the profession cooldowns of all your characters",
+    } },
     { version = "1.16.0", notes = {
         "Quality of Life settings are now per character (lists, sync and the Options tab stay shared)",
     } },

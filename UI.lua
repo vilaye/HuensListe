@@ -867,11 +867,15 @@ function HL:BuildQoLPage(parent)
         function() HL:RefreshMapPins() end)
 
     -- Riding trinket: equip while mounted, swap back on dismount
-    makeCheck(page, "While mounted: equip my riding trinket (e.g. Carrot on a Stick)", "mountTrinket",
+    makeCheck(page, "While mounted: riding trinket", "mountTrinket",
         { "TOPLEFT", 16, -408 }, function() HL:CheckMountTrinket() end)
     local mountBtn = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
-    mountBtn:SetSize(80, 22)
-    mountBtn:SetPoint("TOPLEFT", 486, -409)
+    mountBtn:SetSize(60, 22)
+    mountBtn:SetPoint("TOPLEFT", 222, -409)
+
+    -- Profession cooldowns (Mooncloth, transmutes, Salt Shaker ...)
+    makeCheck(page, "Pop-up when a profession cooldown is ready", "profCDReminder",
+        { "TOPLEFT", 300, -408 }, function() HL:CheckProfessionCooldowns() end)
     mountBtn:SetText("Set up")
 
     local mountPicker = CreateFrame("Frame", nil, page, "BackdropTemplate")
@@ -1515,6 +1519,8 @@ local HELP = {
     "|cffffff00/hl campfire [on/off]|r – campfire buff reminder (move it in the Quality of Life tab)",
     "|cffffff00/hl mount [on/off]|r – equip the riding trinket while mounted (choose it in the QoL tab > Set up)",
     "|cffffff00/hl tarnished [on/off/test]|r – loot reminder after a dungeon boss kill",
+    "|cffffff00/hl cd|r – profession cooldowns of all your characters; |cffffff00/hl cd [on/off/test/reset]|r",
+    "|cffffff00/hl cd forget Name|r – stop tracking a cooldown of this character",
     "|cffffff00/hl where|r – where your friends are (those who share their location)",
     "|cffffff00/hl location [on/off]|r – share my location; |cffffff00/hl map [on/off]|r – show friends on the world map",
     "|cffffff00/hl weapon [on/off]|r – reminder when your weapon has no imbue or poison",
@@ -1662,6 +1668,17 @@ SlashCmdList.HUENSLISTE = function(msg)
     elseif cmd == "tarnished" then
         if arg == "test" then HL:ShowLootReminder()
         else toggle("lootReminder", arg, "Tarnished Real reminder after dungeon bosses") end
+    elseif cmd == "cd" or cmd == "cooldowns" then
+        local sub, name = (rest or ""):match("^(%S*)%s*(.-)%s*$")
+        sub = (sub or ""):lower()
+        if sub == "on" or sub == "off" then
+            toggle("profCDReminder", sub, "Profession cooldown pop-up")
+            HL:CheckProfessionCooldowns()
+        elseif sub == "test" then HL:TestProfessionPopup()
+        elseif sub == "reset" then HL:ResetProfessionPopupPosition(); HL:Print("Pop-up position reset.")
+        elseif sub == "forget" then
+            HL:Print(HL:ForgetProfessionCooldown(name) and ("No longer tracking " .. name .. ".") or ("Not tracked: " .. name))
+        else HL:PrintProfessionCooldowns() end
     elseif cmd == "where" then
         HL:PrintFriendLocations()
     elseif cmd == "location" then

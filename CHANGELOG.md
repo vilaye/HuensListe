@@ -1,5 +1,8 @@
 # Huens Liste
 
+## v1.17.0
+- Profession cooldowns (Quality of Life tab, off by default): a pop-up with the item icon shows when Mooncloth, a transmute, the Salt Shaker or any other long craft cooldown is ready again, with a chat line and the ready-check sound if sounds are on. Close it with the X; drag it to move it. It also shows at login for cooldowns that finished while you were offline, and waits until combat is over. Recipes are picked up from the profession window, so every craft with a long cooldown works, including new Forever ones; each is tracked from the first time you see it on cooldown. The Salt Shaker is read from its item cooldown in your bags. `/hl cd` lists the cooldowns of all your characters; `/hl cd test` previews the pop-up, `/hl cd reset` moves it back, `/hl cd forget Name` stops tracking one.
+
 ## v1.16.0
 - Quality of Life settings are per character now: reminders and their positions, chosen buffs, food, imbues, the riding trinket, the target button, quiet zones, gank suggestion, location sharing and the Tarnished Real reminder. The KOS and Swine lists, sync and the Options tab stay shared across all characters. The first character that logs in after the update keeps the settings you had; all other characters start with everything off.
 

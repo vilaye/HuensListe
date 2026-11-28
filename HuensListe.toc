@@ -19,6 +19,7 @@ Kills.lua
 Log.lua
 Map.lua
 Mount.lua
+Professions.lua
 Target.lua
 PatchNotes.lua
 UI.lua

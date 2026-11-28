@@ -568,6 +568,7 @@ for key in ([[
     lootReminder targetButton targetButtonPos quietPvP quietCities gankSuggest
     shareLocation showFriendsOnMap
     mountTrinket mountTrinketItem mountTrinketSlot mountTrinketPrev
+    profCDReminder profCDPos
 ]]):gmatch("%S+") do CHAR_KEYS[key] = true end
 HL.CHAR_KEYS = CHAR_KEYS
 
