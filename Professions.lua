@@ -27,6 +27,8 @@ local function myRecord()
     local rec = db.profCD[guid]
     if not rec then rec = { list = {} }; db.profCD[guid] = rec end
     rec.name = HL.me and HL.ShortName(HL.me) or UnitName("player")
+    local okC, _, classFile = pcall(UnitClass, "player")
+    if okC and type(classFile) == "string" and not HL.IsSecret(classFile) then rec.class = classFile end
     if type(rec.list) ~= "table" then rec.list = {} end
     return rec
 end
@@ -235,8 +237,8 @@ end
 local function remainingText(sec)
     if sec <= 0 then return "|cff40ff40ready|r" end
     local d, h, m = math.floor(sec / 86400), math.floor(sec % 86400 / 3600), math.floor(sec % 3600 / 60)
-    if d > 0 then return ("%dd %dh"):format(d, h) end
-    if h > 0 then return ("%dh %dm"):format(h, m) end
+    if d > 0 then return ("%dd %dhr"):format(d, h) end
+    if h > 0 then return ("%dhr %dm"):format(h, m) end
     return ("%dm"):format(math.max(1, m))
 end
 
@@ -260,6 +262,110 @@ function HL:PrintProfessionCooldowns()
     if not any then
         print("  Nothing tracked yet. Craft something with a cooldown (with the profession window open) or use the Salt Shaker.")
     end
+end
+
+---------------------------------------------------------------------------
+-- Account window: every character and what is on cooldown
+---------------------------------------------------------------------------
+local listFrame
+
+local function classColored(rec)
+    local c = rec.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[rec.class]
+    local name = tostring(rec.name or "?")
+    if c then return ("|cff%02x%02x%02x%s|r"):format(c.r * 255, c.g * 255, c.b * 255, name) end
+    return "|cffffd100" .. name .. "|r"
+end
+
+-- Lines for the window: characters sorted by name, their cooldowns by time left
+function HL:ProfessionCooldownLines()
+    local recs, t = {}, now()
+    for _, rec in pairs(self.db.profCD or {}) do
+        local rows = {}
+        for _, e in pairs(rec.list or {}) do rows[#rows + 1] = e end
+        if #rows > 0 then
+            table.sort(rows, function(a, b)
+                if (a.ready or 0) ~= (b.ready or 0) then return (a.ready or 0) < (b.ready or 0) end
+                return a.n < b.n
+            end)
+            recs[#recs + 1] = { rec = rec, rows = rows }
+        end
+    end
+    table.sort(recs, function(a, b) return tostring(a.rec.name) < tostring(b.rec.name) end)
+    local left, right = {}, {}
+    for i, r in ipairs(recs) do
+        if i > 1 then left[#left + 1] = " "; right[#right + 1] = " " end
+        left[#left + 1] = classColored(r.rec)
+        right[#right + 1] = " "
+        for _, e in ipairs(r.rows) do
+            local icon = e.icon and ("|T" .. tostring(e.icon) .. ":14:14:0:0|t ") or ""
+            left[#left + 1] = "   " .. icon .. e.n
+            right[#right + 1] = remainingText((e.ready or 0) - t)
+        end
+    end
+    return left, right
+end
+
+local function refreshList()
+    if not listFrame or not listFrame:IsShown() then return end
+    scanSaltShaker()
+    local left, right = HL:ProfessionCooldownLines()
+    if #left == 0 then
+        listFrame.left:SetText("Nothing tracked yet.\n\nCraft something with a cooldown\n(Mooncloth, a transmute ...) or use\nthe Salt Shaker, then it shows up here.")
+        listFrame.right:SetText("")
+    else
+        listFrame.left:SetText(table.concat(left, "\n"))
+        listFrame.right:SetText(table.concat(right, "\n"))
+    end
+    listFrame:SetHeight(math.max(90, listFrame.left:GetStringHeight() + 52))
+end
+
+local function createList()
+    listFrame = CreateFrame("Frame", "HuensListeCooldownList", UIParent, "BackdropTemplate")
+    listFrame:SetSize(300, 120)
+    listFrame:SetPoint("CENTER", UIParent, "CENTER", 260, 60)
+    listFrame:SetFrameStrata("DIALOG")
+    listFrame:SetClampedToScreen(true)
+    listFrame:SetMovable(true)
+    listFrame:EnableMouse(true)
+    listFrame:RegisterForDrag("LeftButton")
+    listFrame:SetScript("OnDragStart", listFrame.StartMoving)
+    listFrame:SetScript("OnDragStop", listFrame.StopMovingOrSizing)
+    if listFrame.SetBackdrop then
+        listFrame:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+            edgeSize = 14, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+        listFrame:SetBackdropColor(0.05, 0.05, 0.05, 0.94)
+        listFrame:SetBackdropBorderColor(0.6, 0.6, 0.6)
+    end
+    local title = listFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    title:SetPoint("TOPLEFT", 12, -10)
+    title:SetText("Profession cooldowns")
+    local close = CreateFrame("Button", nil, listFrame, "UIPanelCloseButton")
+    close:SetPoint("TOPRIGHT", 2, 2)
+    listFrame.left = listFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    listFrame.left:SetPoint("TOPLEFT", 12, -34)
+    listFrame.left:SetJustifyH("LEFT")
+    listFrame.left:SetWidth(200)
+    if listFrame.left.SetSpacing then listFrame.left:SetSpacing(2) end
+    listFrame.right = listFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    listFrame.right:SetPoint("TOPRIGHT", -12, -34)
+    listFrame.right:SetJustifyH("RIGHT")
+    listFrame.right:SetWidth(80)
+    if listFrame.right.SetSpacing then listFrame.right:SetSpacing(2) end
+    -- Escape closes it, like other windows
+    if UISpecialFrames then table.insert(UISpecialFrames, "HuensListeCooldownList") end
+    local acc = 0
+    listFrame:SetScript("OnUpdate", function(_, elapsed)
+        acc = acc + elapsed
+        if acc >= 30 then acc = 0; refreshList() end
+    end)
+    listFrame:SetScript("OnShow", refreshList)
+    listFrame:Hide()
+end
+
+function HL:ToggleProfessionList(show)
+    if not listFrame then createList() end
+    if show == nil then show = not listFrame:IsShown() end
+    if show then listFrame:Show(); refreshList() else listFrame:Hide() end
 end
 
 -- Forget one tracked cooldown of this character by name (e.g. after dropping a profession)

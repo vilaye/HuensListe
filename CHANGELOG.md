@@ -1,5 +1,8 @@
 # Huens Liste
 
+## v1.18.0
+- Profession cooldowns window: every character of your account with its cooldowns and the time left ("Mooncloth 2d 3hr"), soonest first, ready ones in green. Character names in class colours. Opens with the "All chars" button next to the pop-up option in the Quality of Life tab or with `/hl cd`; updates while open, drag to move, Escape or X to close. The chat version is now `/hl cd chat`. A character shows up once it has logged in with the addon and has something tracked.
+
 ## v1.17.0
 - Profession cooldowns (Quality of Life tab, off by default): a pop-up with the item icon shows when Mooncloth, a transmute, the Salt Shaker or any other long craft cooldown is ready again, with a chat line and the ready-check sound if sounds are on. Close it with the X; drag it to move it. It also shows at login for cooldowns that finished while you were offline, and waits until combat is over. Recipes are picked up from the profession window, so every craft with a long cooldown works, including new Forever ones; each is tracked from the first time you see it on cooldown. The Salt Shaker is read from its item cooldown in your bags. `/hl cd` lists the cooldowns of all your characters; `/hl cd test` previews the pop-up, `/hl cd reset` moves it back, `/hl cd forget Name` stops tracking one.
 

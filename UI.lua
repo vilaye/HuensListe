@@ -874,8 +874,13 @@ function HL:BuildQoLPage(parent)
     mountBtn:SetPoint("TOPLEFT", 222, -409)
 
     -- Profession cooldowns (Mooncloth, transmutes, Salt Shaker ...)
-    makeCheck(page, "Pop-up when a profession cooldown is ready", "profCDReminder",
+    makeCheck(page, "Profession cooldown pop-up", "profCDReminder",
         { "TOPLEFT", 300, -408 }, function() HL:CheckProfessionCooldowns() end)
+    local cdListBtn = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
+    cdListBtn:SetSize(80, 22)
+    cdListBtn:SetPoint("TOPLEFT", 486, -409)
+    cdListBtn:SetText("All chars")
+    cdListBtn:SetScript("OnClick", function() HL:ToggleProfessionList() end)
     mountBtn:SetText("Set up")
 
     local mountPicker = CreateFrame("Frame", nil, page, "BackdropTemplate")
@@ -1519,7 +1524,8 @@ local HELP = {
     "|cffffff00/hl campfire [on/off]|r – campfire buff reminder (move it in the Quality of Life tab)",
     "|cffffff00/hl mount [on/off]|r – equip the riding trinket while mounted (choose it in the QoL tab > Set up)",
     "|cffffff00/hl tarnished [on/off/test]|r – loot reminder after a dungeon boss kill",
-    "|cffffff00/hl cd|r – profession cooldowns of all your characters; |cffffff00/hl cd [on/off/test/reset]|r",
+    "|cffffff00/hl cd|r – window with the profession cooldowns of all your characters; |cffffff00/hl cd chat|r – same in chat",
+    "|cffffff00/hl cd [on/off/test/reset]|r – the ready pop-up",
     "|cffffff00/hl cd forget Name|r – stop tracking a cooldown of this character",
     "|cffffff00/hl where|r – where your friends are (those who share their location)",
     "|cffffff00/hl location [on/off]|r – share my location; |cffffff00/hl map [on/off]|r – show friends on the world map",
@@ -1678,7 +1684,8 @@ SlashCmdList.HUENSLISTE = function(msg)
         elseif sub == "reset" then HL:ResetProfessionPopupPosition(); HL:Print("Pop-up position reset.")
         elseif sub == "forget" then
             HL:Print(HL:ForgetProfessionCooldown(name) and ("No longer tracking " .. name .. ".") or ("Not tracked: " .. name))
-        else HL:PrintProfessionCooldowns() end
+        elseif sub == "chat" then HL:PrintProfessionCooldowns()
+        else HL:ToggleProfessionList() end
     elseif cmd == "where" then
         HL:PrintFriendLocations()
     elseif cmd == "location" then
