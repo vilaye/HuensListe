@@ -1,7 +1,7 @@
 -- Huens Liste - Professions.lua
 -- Profession cooldowns (Quality of Life, opt-in): Mooncloth, transmutes, the Salt
 -- Shaker and any other craft with a long cooldown. Pops up on screen when one is
--- ready again.
+-- ready again, also for the cooldowns of your other characters.
 --
 -- Where the cooldowns come from:
 --   * Recipes: read from the profession window whenever it is open (both the classic
@@ -173,23 +173,34 @@ function HL:ResetProfessionPopupPosition()
     if popup then placePopup() end
 end
 
--- Ready and not shown yet, this character only
+-- Ready and not shown yet, on every character of the account: { e = entry, who = name or nil }
+-- (who is nil for the character you're playing). "told" lives in the shared DB, so a
+-- cooldown shown on one character doesn't pop up again on another.
 local function readyEntries()
-    local rec = myRecord()
+    local me = myRecord()
     local list = {}
-    if not rec then return list end
     local t = now()
-    for _, e in pairs(rec.list) do
-        if e.ready and e.ready <= t and not e.told then list[#list + 1] = e end
+    for _, rec in pairs(HL.db.profCD or {}) do
+        for _, e in pairs(rec.list or {}) do
+            if e.ready and e.ready <= t and not e.told then
+                list[#list + 1] = { e = e, who = (rec ~= me) and tostring(rec.name or "?") or nil }
+            end
+        end
     end
-    table.sort(list, function(a, b) return a.n < b.n end)
+    table.sort(list, function(a, b)
+        if (a.who == nil) ~= (b.who == nil) then return a.who == nil end -- own character first
+        if (a.who or "") ~= (b.who or "") then return (a.who or "") < (b.who or "") end
+        return a.e.n < b.e.n
+    end)
     return list
 end
+
+local function label(item) return item.who and (item.e.n .. " on " .. item.who) or item.e.n end
 
 local shown = {}
 
 function HL:DismissProfessionPopup()
-    for _, e in ipairs(shown) do e.told = true end
+    for _, item in ipairs(shown) do item.e.told = true end
     shown = {}
     if popup then popup:Hide() end
 end
@@ -204,14 +215,20 @@ local function check()
     if not popup then createPopup(); placePopup() end
     local names, fresh = {}, false
     local seen = {}
-    for _, e in ipairs(shown) do seen[e] = true end
-    for _, e in ipairs(ready) do
-        names[#names + 1] = e.n
-        if not seen[e] then fresh = true end
+    for _, item in ipairs(shown) do seen[item.e] = true end
+    for _, item in ipairs(ready) do
+        names[#names + 1] = label(item)
+        if not seen[item.e] then fresh = true end
     end
     shown = ready
-    popup.icon:SetTexture(ready[1].icon or "Interface\\Icons\\INV_Misc_PocketWatch_01")
-    popup.text:SetText(table.concat(names, ", ") .. (#ready == 1 and " is ready again." or " are ready again."))
+    popup.icon:SetTexture(ready[1].e.icon or "Interface\\Icons\\INV_Misc_PocketWatch_01")
+    if #ready == 1 and not ready[1].who then
+        popup.text:SetText(names[1] .. " is ready again.")
+    elseif #ready == 1 then
+        popup.text:SetText(ready[1].e.n .. " is ready on " .. ready[1].who .. ".")
+    else
+        popup.text:SetText(table.concat(names, "\n"))
+    end
     popup:SetHeight(math.max(64, 44 + popup.text:GetStringHeight()))
     if fresh then
         popup:Show()

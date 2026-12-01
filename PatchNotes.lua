@@ -5,6 +5,7 @@ local _, HL = ...
 HL.PATCH_NOTES = {
     { version = "1.18.0", notes = {
         "Profession cooldowns: a window with all your characters and what's on cooldown (QoL tab > All chars, or /hl cd)",
+        "The ready pop-up also tells you when a cooldown of another character is ready (\"Mooncloth is ready on Vila Ye\")",
     } },
     { version = "1.17.0", notes = {
         "Profession cooldowns: pop-up when Mooncloth, a transmute, the Salt Shaker or another craft cooldown is ready (Quality of Life, off by default)",
