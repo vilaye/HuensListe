@@ -3,6 +3,9 @@
 local _, HL = ...
 
 HL.PATCH_NOTES = {
+    { version = "1.19.0", notes = {
+        "/hl who: a /who window without the 50-player limit, with KOS and Swine players marked",
+    } },
     { version = "1.18.0", notes = {
         "Profession cooldowns: a window with all your characters and what's on cooldown (QoL tab > All chars, or /hl cd)",
         "The ready pop-up also tells you when a cooldown of another character is ready (\"Mooncloth is ready on Vila Ye\")",

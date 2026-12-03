@@ -1524,6 +1524,7 @@ local HELP = {
     "|cffffff00/hl campfire [on/off]|r – campfire buff reminder (move it in the Quality of Life tab)",
     "|cffffff00/hl mount [on/off]|r – equip the riding trinket while mounted (choose it in the QoL tab > Set up)",
     "|cffffff00/hl tarnished [on/off/test]|r – loot reminder after a dungeon boss kill",
+    "|cffffff00/hl who [search]|r – /who without the 50-player limit, e.g. |cffffff00/hl who c-\"Rogue\" z-\"Blackrock Spire\"|r",
     "|cffffff00/hl cd|r – window with the profession cooldowns of all your characters; |cffffff00/hl cd chat|r – same in chat",
     "|cffffff00/hl cd [on/off/test/reset]|r – the ready pop-up",
     "|cffffff00/hl cd forget Name|r – stop tracking a cooldown of this character",
@@ -1674,6 +1675,8 @@ SlashCmdList.HUENSLISTE = function(msg)
     elseif cmd == "tarnished" then
         if arg == "test" then HL:ShowLootReminder()
         else toggle("lootReminder", arg, "Tarnished Real reminder after dungeon bosses") end
+    elseif cmd == "who" then
+        HL:OpenWho(rest)
     elseif cmd == "cd" or cmd == "cooldowns" then
         local sub, name = (rest or ""):match("^(%S*)%s*(.-)%s*$")
         sub = (sub or ""):lower()

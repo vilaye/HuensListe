@@ -20,6 +20,7 @@ Log.lua
 Map.lua
 Mount.lua
 Professions.lua
+Who.lua
 Target.lua
 PatchNotes.lua
 UI.lua

@@ -1,5 +1,8 @@
 # Huens Liste
 
+## v1.19.0
+- `/hl who [search]`: a /who window without the 50-player limit. Same search syntax as /who (`c-"Rogue" z-"Blackrock Spire"`, `g-"Guild"`, `r-"Orc"`, `55-60`). When the server stops at 50, the level range is split and asked again; the game only allows one /who per click, so a big search takes a few clicks on "Next". Results are merged into one sortable table (name, level, class, guild, zone) with class colours; KOS players get the skull, Swine players a [Swine] tag. Click a row to put the player on the KOS List, right-click for the Swine List. Blizzard's friends window stays closed while it searches.
+
 ## v1.18.0
 - Profession cooldowns window: every character of your account with its cooldowns and the time left ("Mooncloth 2d 3hr"), soonest first, ready ones in green. Character names in class colours. Opens with the "All chars" button next to the pop-up option in the Quality of Life tab or with `/hl cd`; updates while open, drag to move, Escape or X to close. The chat version is now `/hl cd chat`. A character shows up once it has logged in with the addon and has something tracked.
 - The ready pop-up covers your other characters too: "Mooncloth is ready on Vila Ye" while you play another character, and at login for cooldowns that finished meanwhile. Each cooldown pops up once: after you've closed it on one character it doesn't come again on another. Comes on every character where the pop-up option is ticked.

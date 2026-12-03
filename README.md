@@ -55,6 +55,7 @@ Getting ganked? Put the ganker on the list. Everyone in your group of friends ge
 | `/hl imbue main Name` / `off Name` / `clear` | What a click on the weapon reminder applies |
 | `/hl mount [on/off]` | Equip the riding trinket (Carrot on a Stick) while mounted, swap back on dismount |
 | `/hl tarnished [on/off/test]` | "LOOT THE TARNISHED REAL" for 10 seconds after a dungeon boss kill |
+| `/hl who [search]` | /who without the 50-player limit, KOS and Swine players marked |
 | `/hl cd` | Window with the profession cooldowns of all your characters; `chat` for the chat version; `on`/`off`, `test`, `reset`, `forget Name` |
 | `/hl where` | Where your friends are (those who share their location) |
 | `/hl location [on/off]` / `/hl map [on/off]` | Share my location / show friends on the world map |
