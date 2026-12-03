@@ -1,9 +1,11 @@
 -- Huens Liste - Who.lua
 -- A /who window without the 50-player cap: /hl who [query]
 --
--- The server answers every /who with at most 50 players. When an answer is full,
--- the level range is split in half and both halves are asked again, until every
--- piece comes back under 50; the answers are merged. Each /who needs a click or a
+-- The server answers every /who with at most 50 players. When an answer is full, the
+-- search is split into smaller ones and asked again, until every piece comes back
+-- under 50; the answers are merged. Splitting goes: the top level on its own (where
+-- most players are at max level), then halves of the level range, then - for a
+-- single full level - by class, then by race. Each /who needs a click or a
 -- key press (the game blocks automatic /who), so a big search takes a few clicks
 -- on "Next". KOS and Swine players are marked in the list.
 local ADDON, HL = ...
@@ -47,6 +49,84 @@ local function parseQuery(q)
     return strtrim((rest:gsub("%s+", " "))), lo, hi
 end
 
+-- Class and race names in the game's language, for c-"..." and r-"..."
+local function classNames()
+    local list = {}
+    if GetNumClasses and GetClassInfo then
+        local okN, n = pcall(GetNumClasses)
+        for i = 1, (okN and tonumber(n)) or 0 do
+            local ok, name = pcall(GetClassInfo, i)
+            if ok and type(name) == "string" and name ~= "" then list[#list + 1] = name end
+        end
+    end
+    if #list == 0 then
+        list = { "Warrior", "Paladin", "Hunter", "Rogue", "Priest", "Shaman", "Mage", "Warlock", "Druid" }
+    end
+    return list
+end
+
+local function raceNames()
+    local list, seen = {}, {}
+    local okF, faction = pcall(UnitFactionGroup, "player")
+    local C = C_CreatureInfo
+    if C and C.GetRaceInfo and C.GetFactionInfo then
+        for id = 1, 100 do
+            local okR, info = pcall(C.GetRaceInfo, id)
+            local okG, fac = pcall(C.GetFactionInfo, id)
+            if okR and type(info) == "table" and type(info.raceName) == "string" and okG and type(fac) == "table"
+                and (not okF or fac.groupTag == faction) and not seen[info.raceName] then
+                seen[info.raceName] = true
+                list[#list + 1] = info.raceName
+            end
+        end
+    end
+    if #list == 0 then
+        list = (okF and faction == "Horde") and { "Orc", "Undead", "Tauren", "Troll" }
+            or { "Human", "Dwarf", "Night Elf", "Gnome" }
+    end
+    return list
+end
+
+local function hasFilter(base, letter)
+    return base:lower():find("%f[%w]" .. letter .. "%-") ~= nil
+end
+
+-- The /who text for one piece of the search
+local function pieceText(piece)
+    local parts = {}
+    if state.base ~= "" then parts[#parts + 1] = state.base end
+    if piece.class then parts[#parts + 1] = 'c-"' .. piece.class .. '"' end
+    if piece.race then parts[#parts + 1] = 'r-"' .. piece.race .. '"' end
+    parts[#parts + 1] = (piece[1] == piece[2]) and tostring(piece[1]) or (piece[1] .. "-" .. piece[2])
+    return table.concat(parts, " ")
+end
+
+-- A full answer: what to ask instead (nil = can't split any further)
+local function split(piece)
+    local lo, hi = piece[1], piece[2]
+    local function copy(a, b, class, race)
+        return { a, b, class = class or piece.class, race = race or piece.race }
+    end
+    if lo < hi then
+        if hi == state.top then
+            -- most people in a big search are at max level: ask for it on its own first
+            return { copy(hi, hi), copy(lo, hi - 1) }
+        end
+        local mid = math.floor((lo + hi) / 2)
+        return { copy(lo, mid), copy(mid + 1, hi) }
+    end
+    if not piece.class and not hasFilter(state.base, "c") then
+        local out = {}
+        for _, c in ipairs(classNames()) do out[#out + 1] = copy(lo, hi, c) end
+        return out
+    end
+    if not piece.race and not hasFilter(state.base, "r") then
+        local out = {}
+        for _, r in ipairs(raceNames()) do out[#out + 1] = copy(lo, hi, nil, r) end
+        return out
+    end
+end
+
 ---------------------------------------------------------------------------
 -- Talking to the server
 ---------------------------------------------------------------------------
@@ -81,7 +161,7 @@ local updateStatus, refresh
 function HL:WhoStep(query)
     if query and (not state or state.raw ~= query) then
         local base, lo, hi = parseQuery(query)
-        state = { raw = query, base = base, queue = { { lo, hi } }, full = {}, asked = 0 }
+        state = { raw = query, base = base, queue = { { lo, hi } }, full = {}, asked = 0, top = hi }
         results = {}
         refresh()
     end
@@ -93,8 +173,8 @@ function HL:WhoStep(query)
     end
     local range = table.remove(state.queue, 1)
     if not range then updateStatus() return end
-    local text = state.base ~= "" and (state.base .. " ") or ""
-    text = text .. (range[1] == range[2] and tostring(range[1]) or (range[1] .. "-" .. range[2]))
+    local text = pieceText(range)
+    state.last = text
     if not send(text) then
         table.insert(state.queue, 1, range)
         updateStatus("The game didn't accept the search.")
@@ -135,12 +215,11 @@ HL:On("WHO_LIST_UPDATE", function()
         end
     end
     if n >= CAP then
-        if range[1] < range[2] then
-            local mid = math.floor((range[1] + range[2]) / 2)
-            table.insert(state.queue, 1, { mid + 1, range[2] })
-            table.insert(state.queue, 1, { range[1], mid })
+        local pieces = split(range)
+        if pieces then
+            for i = #pieces, 1, -1 do table.insert(state.queue, 1, pieces[i]) end
         else
-            state.full[#state.full + 1] = range[1]
+            state.full[#state.full + 1] = pieceText(range)
         end
     end
     finishRequest()
@@ -217,14 +296,14 @@ function updateStatus(msg)
     elseif not state then
         text = "Type a search (same as /who) and press Enter or Search."
     elseif state.pending then
-        text = ("Searching... %d found so far"):format(n)
+        text = ("Searching %s ... %d found so far"):format(state.last or "", n)
     elseif #state.queue > 0 then
-        text = ("%d found so far - the server stopped at 50, click |cffffd100Next|r to keep going (%d more)")
+        text = ("%d found so far - the server stops at 50, keep clicking |cffffd100Next|r (%d more searches)")
             :format(n, #state.queue)
     else
         text = ("|cff40ff40Done:|r %d players"):format(n)
         if #state.full > 0 then
-            text = text .. (" |cffff8040(level %s still has 50+, add a filter)|r"):format(table.concat(state.full, ", "))
+            text = text .. (" |cffff8040(still 50+: %s)|r"):format(table.concat(state.full, "; "))
         end
     end
     frame.status:SetText(text)
