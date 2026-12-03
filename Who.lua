@@ -206,6 +206,7 @@ HL:On("WHO_LIST_UPDATE", function()
         if ok and type(info) == "table" and type(info.fullName) == "string" and not HL.IsSecret(info.fullName) then
             local full = HL.NormalizeName(info.fullName) or info.fullName
             results[HL.Key(full)] = {
+                raw = info.fullName, -- the name exactly as the game gave it (for whispers and invites)
                 full = full, name = HL.ShortName(full), level = tonumber(info.level) or 0,
                 class = info.classStr or "", classFile = info.filename, race = info.raceStr or "",
                 guild = info.fullGuildName or "", zone = info.area or "",
@@ -243,6 +244,104 @@ local function listMark(full)
     if list == "kos" then return SKULL .. " " end
     if list == "avoid" then return "|cffff8040[Swine]|r " end
     return ""
+end
+
+---------------------------------------------------------------------------
+-- Right-click menu: Whisper, Invite, KOS, Swine (like right-clicking a name in chat)
+---------------------------------------------------------------------------
+local function whisper(name)
+    if ChatFrameUtil and ChatFrameUtil.SendTell then
+        if pcall(ChatFrameUtil.SendTell, name) then return end
+    end
+    if ChatFrame_SendTell and pcall(ChatFrame_SendTell, name) then return end
+    if ChatFrame_OpenChat then ChatFrame_OpenChat("/w " .. name .. " ") end
+end
+
+local function invite(name)
+    if C_PartyInfo and C_PartyInfo.InviteUnit then
+        if pcall(C_PartyInfo.InviteUnit, name) then return end
+    end
+    if InviteUnit then pcall(InviteUnit, name) end
+end
+
+local function menuEntries(r)
+    local list = HL:Find(r.full)
+    return {
+        { text = "Whisper", func = function() whisper(r.raw or r.full) end },
+        { text = "Invite", func = function() invite(r.raw or r.full) end },
+        { text = list == "kos" and "On the KOS List" or "Add to KOS List", disabled = list == "kos",
+          func = function() HL:PromptAdd(r.full, "kos") end },
+        { text = list == "avoid" and "On the Swine List" or "Add to Swine List", disabled = list == "avoid",
+          func = function() HL:PromptAdd(r.full, "avoid") end },
+    }
+end
+
+-- Fallback menu for clients without MenuUtil: a small frame with buttons
+local fallbackMenu
+local function showFallbackMenu(owner, r)
+    if not fallbackMenu then
+        fallbackMenu = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
+        fallbackMenu:SetFrameStrata("FULLSCREEN_DIALOG")
+        fallbackMenu:EnableMouse(true)
+        if fallbackMenu.SetBackdrop then
+            fallbackMenu:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+                edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+            fallbackMenu:SetBackdropColor(0.05, 0.05, 0.05, 0.97)
+        end
+        fallbackMenu.title = fallbackMenu:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        fallbackMenu.title:SetPoint("TOPLEFT", 10, -8)
+        fallbackMenu.buttons = {}
+        -- closes when the mouse leaves for a moment
+        fallbackMenu:SetScript("OnUpdate", function(self, elapsed)
+            if self:IsMouseOver() then self.away = 0 return end
+            self.away = (self.away or 0) + elapsed
+            if self.away > 1 then self:Hide() end
+        end)
+    end
+    local m = fallbackMenu
+    m.title:SetText(r.name)
+    local entries = menuEntries(r)
+    for i, e in ipairs(entries) do
+        local b = m.buttons[i]
+        if not b then
+            b = CreateFrame("Button", nil, m)
+            b:SetSize(150, 18)
+            b:SetPoint("TOPLEFT", 8, -24 - (i - 1) * 18)
+            b:SetNormalFontObject("GameFontHighlightSmall")
+            b:SetDisabledFontObject("GameFontDisableSmall")
+            local hl = b:CreateTexture(nil, "HIGHLIGHT")
+            hl:SetAllPoints()
+            hl:SetColorTexture(1, 1, 1, 0.12)
+            m.buttons[i] = b
+        end
+        b:SetText(e.text)
+        if b:GetFontString() then b:GetFontString():ClearAllPoints(); b:GetFontString():SetPoint("LEFT", 4, 0) end
+        b:SetEnabled(not e.disabled)
+        b:SetScript("OnClick", function() m:Hide(); e.func() end)
+        b:Show()
+    end
+    for i = #entries + 1, #m.buttons do m.buttons[i]:Hide() end
+    m:SetSize(166, 32 + #entries * 18)
+    local x, y = GetCursorPosition()
+    local scale = UIParent:GetEffectiveScale()
+    m:ClearAllPoints()
+    m:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x / scale - 8, y / scale + 8)
+    m.away = 0
+    m:Show()
+end
+
+local function showMenu(owner, r)
+    if MenuUtil and MenuUtil.CreateContextMenu then
+        local ok = pcall(MenuUtil.CreateContextMenu, owner, function(_, root)
+            root:CreateTitle(r.name)
+            for _, e in ipairs(menuEntries(r)) do
+                local b = root:CreateButton(e.text, e.func)
+                if e.disabled and b and b.SetEnabled then b:SetEnabled(false) end
+            end
+        end)
+        if ok then return end
+    end
+    showFallbackMenu(owner, r)
 end
 
 local function classColor(file)
@@ -397,7 +496,7 @@ local function createWindow()
         end
         row:SetScript("OnClick", function(self, button)
             if not self.data then return end
-            HL:PromptAdd(self.data.full, button == "RightButton" and "avoid" or "kos")
+            if button == "RightButton" then showMenu(self, self.data) else HL:PromptAdd(self.data.full, "kos") end
         end)
         row:SetScript("OnEnter", function(self)
             if not self.data then return end
@@ -405,7 +504,7 @@ local function createWindow()
             GameTooltip:AddLine(self.data.name)
             GameTooltip:AddLine(("%s %s %s"):format(tostring(self.data.level), self.data.race, self.data.class), 1, 1, 1)
             GameTooltip:AddLine("Click: add to the KOS List", 0.7, 0.7, 0.7)
-            GameTooltip:AddLine("Right-click: add to the Swine List", 0.7, 0.7, 0.7)
+            GameTooltip:AddLine("Right-click: Whisper, Invite, Swine List", 0.7, 0.7, 0.7)
             GameTooltip:Show()
         end)
         row:SetScript("OnLeave", function() GameTooltip:Hide() end)
