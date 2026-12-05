@@ -7,6 +7,7 @@ HL.PATCH_NOTES = {
         "/hl who: a /who window without the 50-player limit, with KOS and Swine players marked",
         "/hl who: when everyone is the same level (e.g. 60), it splits by class and race to get past 50",
         "/hl who: right-click a player for Whisper, Invite, KOS List and Swine List",
+        "/hl who: a check mark shows who you already whispered this session",
     } },
     { version = "1.18.0", notes = {
         "Profession cooldowns: a window with all your characters and what's on cooldown (QoL tab > All chars, or /hl cd)",

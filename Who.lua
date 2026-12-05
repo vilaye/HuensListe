@@ -239,6 +239,32 @@ local COLS = {
     { key = "zone", label = "Zone", width = 140 },
 }
 
+---------------------------------------------------------------------------
+-- Whispered this session: a check mark in the list
+---------------------------------------------------------------------------
+-- Kept through /reload, cleared at the next real login.
+local CHECK = "|TInterface\\RaidFrame\\ReadyCheck-Ready:13:13:0:0|t"
+
+local function whispered()
+    if type(HL.db.whispered) ~= "table" then HL.db.whispered = {} end
+    return HL.db.whispered
+end
+
+function HL:WasWhispered(full) return full and whispered()[HL.Key(full)] and true or false end
+
+HL:On("PLAYER_ENTERING_WORLD", function(isInitialLogin)
+    if isInitialLogin and HL.db then HL.db.whispered = {} end
+end)
+
+-- Fires for every whisper you send, from the menu or typed in chat
+HL:On("CHAT_MSG_WHISPER_INFORM", function(_, target)
+    if type(target) ~= "string" or HL.IsSecret(target) or not HL.db then return end
+    local full = HL.NormalizeName(target)
+    if not full then return end
+    whispered()[HL.Key(full)] = true
+    if frame and frame:IsShown() then refresh() end
+end)
+
 local function listMark(full)
     local list = HL:Find(full)
     if list == "kos" then return SKULL .. " " end
@@ -369,7 +395,8 @@ function refresh()
         local row, r = frame.rows[i], sorted[offset + i]
         if r then
             row.data = r
-            row.cells[1]:SetText(listMark(r.full) .. classColor(r.classFile) .. r.name .. "|r")
+            row.cells[1]:SetText((HL:WasWhispered(r.full) and (CHECK .. " ") or "") .. listMark(r.full)
+                .. classColor(r.classFile) .. r.name .. "|r")
             row.cells[2]:SetText(r.level > 0 and r.level or "?")
             row.cells[3]:SetText(classColor(r.classFile) .. r.class .. "|r")
             row.cells[4]:SetText(r.guild ~= "" and ("<" .. r.guild .. ">") or "")
